@@ -1,3 +1,11 @@
+## 1.2.5
+
+- Updated AKL Revival release version and metadata.
+
+## 1.2.4
+
+- Updated scraper branding for AKL Revival.
+
 ## 1.2.3
 
 - Updated the AKL shared module dependency to version 1.4.1.
