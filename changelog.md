@@ -1,3 +1,11 @@
+## 1.2.6
+
+- Added bulk ROM scraping support.
+- Integrated staged artwork handling.
+- Improved preservation of YouTube trailer URLs without creating unnecessary physical files.
+- Improved compatibility with the shared scraper storage framework.
+- Updated the AKL Library Module dependency to 1.4.6.
+
 ## 1.2.5
 
 - Updated AKL Revival release version and metadata.

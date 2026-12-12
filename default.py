@@ -55,6 +55,9 @@ def run_plugin():
         
     if parser.get_command() == addons.AklAddonArguments.SCRAPE:
         run_scraper(parser)
+    elif parser.get_command() == addons.AklAddonArguments.SCRAPE_BULK:
+        from akl.bulk_provider import run_bulk_scraper_with_outcome
+        run_bulk_scraper_with_outcome(parser, TheGamesDB)
     elif parser.get_command() == addons.AklAddonArguments.SCRAPE_SYSTEM:
         run_system_scraper(parser)
     elif parser.args.cmd == "update-settings":
@@ -100,71 +103,13 @@ def run_scraper(args: addons.AklAddonArguments):
 
 
 def run_system_scraper(args: addons.AklAddonArguments):
-    logger.debug(
-        '========== run_system_scraper() BEGIN '
-        '=========================================='
+    from akl.system_provider import (
+        run_system_scraper_with_outcome,
     )
 
-    settings = ScraperSettings.from_settings_dict(
-        args.get_settings()
-    )
-
-    pdialog = kodi.ProgressDialog()
-
-    tgdb_scraper = TheGamesDB()
-
-    scraper_strategy = ScrapeStrategy(
-        args.get_webserver_host(),
-        args.get_webserver_port(),
-        settings,
-        tgdb_scraper,
-        pdialog
-    )
-
-    pdialog.startProgress(
-        'Retrieving system information from TheGamesDB ...',
-        100
-    )
-
-    asset_paths = {
-        asset_id: io.FileName(
-            asset_path,
-            isdir=True
-        )
-        for asset_id, asset_path
-        in args.get_asset_paths().items()
-    }
-
-    system_obj = tgdb_scraper.process_system(
-        args.get_platform(),
-        args.get_system_name(),
-        asset_paths,
-        scraper_settings=settings
-    )
-
-    if system_obj is None:
-        pdialog.endProgress()
-        kodi.notify_error(
-            'Unable to retrieve system information from TheGamesDB.'
-        )
-        return
-
-    pdialog.updateProgress(
-        90,
-        'Saving system information ...'
-    )
-
-    scraper_strategy.store_scraped_system(
-        args.get_akl_addon_id(),
-        args.get_entity_id(),
-        system_obj
-    )
-
-    pdialog.endProgress()
-
-    logger.debug(
-        '========== run_system_scraper() END '
-        '============================================'
+    return run_system_scraper_with_outcome(
+        args,
+        TheGamesDB,
     )
 
 

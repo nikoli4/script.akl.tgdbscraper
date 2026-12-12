@@ -163,7 +163,8 @@ class TheGamesDB(Scraper):
             system_name,
             asset_paths,
             scraper_settings=None,
-            progress_callback=None):
+            progress_callback=None,
+            pending_artwork=None):
 
         logger.info(
             'TheGamesDB.process_system() Processing system "{}".'.format(
@@ -247,8 +248,22 @@ class TheGamesDB(Scraper):
             )
             return None
 
+        if pending_artwork is None:
+            pending_artwork = []
+
+        if not isinstance(pending_artwork, list):
+            raise ValueError(
+                "Invalid pending system artwork inventory."
+            )
+
+        if pending_artwork:
+            raise ValueError(
+                "System artwork inventory must initially be empty."
+            )
+
         system_obj = MetaDataObj({
-            'assets': {}
+            'assets': {},
+            'pending_artwork': pending_artwork,
         })
 
         overview = platform_dic.get('overview')
@@ -340,6 +355,7 @@ class TheGamesDB(Scraper):
                 system_name,
                 asset_dir_FN,
                 status_dic,
+                pending_artwork=pending_artwork,
                 overwrite_existing=(
                     scraper_settings.overwrite_existing_assets
                     if scraper_settings is not None else False
@@ -369,7 +385,8 @@ class TheGamesDB(Scraper):
             system_name,
             asset_dir_FN,
             status_dic,
-            overwrite_existing=False):
+            overwrite_existing=False,
+            pending_artwork=None):
 
         if selected_asset is None or asset_dir_FN is None:
             return None
@@ -431,26 +448,74 @@ class TheGamesDB(Scraper):
             '.' + image_ext
         )
 
-        if not overwrite_existing and image_local_path.exists():
-            logger.info(
-                'TheGamesDB.download_system_asset() '
-                'Keeping existing {} artwork for "{}".'.format(
-                    asset_id,
-                    system_name
-                )
-            )
-            return image_local_path
-
         logger.debug(
             'TheGamesDB.download_system_asset() '
             'Downloading {} asset.'.format(asset_id)
         )
 
         try:
-            image_local_path = self.download_image(
-                image_url,
-                image_local_path
+            from pathlib import Path
+            from akl.bulk_artwork import (
+                stage_bulk_artwork,
+                bulk_asset_extension_supported,
             )
+
+            if not isinstance(pending_artwork, list):
+                raise ValueError(
+                    "Missing pending system artwork inventory."
+                )
+
+            destination = Path(
+                image_local_path.getPathTranslated()
+            )
+
+            if not bulk_asset_extension_supported(
+                asset_id,
+                destination.suffix.lower()
+            ):
+                raise ValueError(
+                    "Unsupported system artwork extension."
+                )
+
+            if destination.is_symlink():
+                raise ValueError(
+                    "Unsafe system artwork destination."
+                )
+
+            if destination.exists() and not overwrite_existing:
+                logger.info(
+                    'SYSTEM_SCRAPE: Existing artwork protected '
+                    'for asset "%s".',
+                    asset_id
+                )
+                return None
+
+            temporary_path = None
+
+            try:
+                temporary_path = stage_bulk_artwork(
+                    image_url,
+                    str(destination)
+                )
+
+                pending_artwork.append({
+                    'asset_id': asset_id,
+                    'final_path': str(destination),
+                    'temporary_path': temporary_path,
+                })
+
+                temporary_path = None
+
+                logger.info(
+                    'SYSTEM_SCRAPE: Staged artwork for asset "%s".',
+                    asset_id
+                )
+
+            finally:
+                if temporary_path is not None:
+                    Path(temporary_path).unlink(
+                        missing_ok=True
+                    )
         except Exception:
             logger.exception(
                 'TheGamesDB.download_system_asset() '
@@ -621,6 +686,16 @@ class TheGamesDB(Scraper):
         if "plugin.video.youtube" in image_url:
             return image_url
         return super(TheGamesDB, self).download_image(image_url, image_local_path)
+
+    def download_image_staged(self, image_url, image_local_path):
+        """Preserve YouTube URLs without creating a physical file."""
+        if "plugin.video.youtube" in image_url:
+            return image_url
+
+        return super(TheGamesDB, self).download_image_staged(
+            image_url,
+            image_local_path
+        )
 
     # Always use the developer public key which is limited per IP address. This function
     # may return the private key during scraper development for debugging purposes.
@@ -1149,6 +1224,7 @@ AKL_compact_platform_TGDB_mapping = {
     'pokemini': 4957,
     'snes': 6,
     'switch': 4971,
+    'switch2': 5021,
     'vb': 4918,
     'wii': 9,
     'wiiu': 38,
